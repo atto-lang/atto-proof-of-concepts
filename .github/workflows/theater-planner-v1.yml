@@ -33,3 +33,4 @@ jobs:
           node theater/affected-unit-planner/workspace-manifest.test.mjs
           node --test theater/affected-unit-planner/snapshot-plan.test.mjs
           node theater/affected-unit-planner/import-graph-compare.test.mjs
+          node theater/affected-unit-planner/rust-project-projection.test.mjs
