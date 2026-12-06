@@ -29,3 +29,4 @@ jobs:
           rustc --edition=2021 -D warnings --test theater/affected-unit-planner/planner.rs -o "$bin"
           "$bin" --test-threads=1
           node theater/affected-unit-planner/closure-model.mjs
+          node --test theater/affected-unit-planner/git-changes.test.mjs
