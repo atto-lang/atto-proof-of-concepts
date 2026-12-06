@@ -1,0 +1,118 @@
+//! Experimental host-only workspace impact oracle, not a deployer or guest compiler.
+//! Run: rustc --edition=2021 --test planner.rs -o /tmp/atto-planner-test
+//! then /tmp/atto-planner-test. Inputs are normalized Git paths, with BOTH old
+//! and new names for renames, supplied by a future authenticated tree-diff adapter.
+//! Unknown inputs conservatively select all deployable units. Graph changes
+//! must be included as changed paths (workspace manifests/lockfiles).
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Clone, Debug)]
+pub struct Member {
+    pub id: String,
+    pub root: String,
+    pub deps: Vec<String>,
+    pub deployable: bool,
+}
+
+fn canonical_relative(path: &str) -> bool {
+    !path.is_empty() && !path.contains('\\') && !path.contains(':')
+        && !path.chars().any(char::is_control)
+        && path.split('/').all(|s| !s.is_empty() && s != "." && s != "..")
+}
+
+fn contains_path(root: &str, path: &str) -> bool {
+    path == root || path.strip_prefix(root).is_some_and(|s| s.starts_with('/'))
+}
+
+pub fn affected(members: &[Member], changed: &[String]) -> Result<Vec<String>, &'static str> {
+    let mut index = BTreeMap::new();
+    for m in members {
+        if !canonical_relative(&m.root) || !canonical_relative(&m.id)
+            || index.insert(m.id.as_str(), m).is_some() {
+            return Err("invalid or duplicate member");
+        }
+    }
+    for (i, m) in members.iter().enumerate() {
+        if members[i+1..].iter().any(|n| contains_path(&m.root, &n.root)
+            || contains_path(&n.root, &m.root)) {
+            return Err("overlapping roots");
+        }
+        let mut unique = BTreeSet::new();
+        if m.deps.iter().any(|d| !index.contains_key(d.as_str()) || !unique.insert(d)) {
+            return Err("missing or duplicate dependency");
+        }
+    }
+    // Kahn-style validation: graph must be acyclic.
+    let mut resolved = BTreeSet::new();
+    loop {
+        let before = resolved.len();
+        for m in members {
+            if m.deps.iter().all(|d| resolved.contains(d.as_str())) {
+                resolved.insert(m.id.as_str());
+            }
+        }
+        if resolved.len() == members.len() { break; }
+        if resolved.len() == before { return Err("dependency cycle"); }
+    }
+    let mut selected = BTreeSet::new();
+    for path in changed {
+        if !canonical_relative(path) { return Err("invalid changed path"); }
+        // Package manifests may alter the graph itself. Full selection is safe.
+        let leaf = path.rsplit('/').next().unwrap_or("");
+        if leaf == "atto.workspace.toml" || leaf == "atto.lock" || leaf == ".atto.pkg.toml"
+            || leaf == ".ores.pkg.toml" {
+            selected.extend(index.keys().copied());
+            continue;
+        }
+        match members.iter().find(|m| contains_path(&m.root, path)) {
+            Some(m) => { selected.insert(m.id.as_str()); }
+            None => { selected.extend(index.keys().copied()); }
+        }
+    }
+    // Reverse transitive dependency closure, deterministic independent of order.
+    loop {
+        let before = selected.len();
+        for m in members {
+            if m.deps.iter().any(|d| selected.contains(d.as_str())) {
+                selected.insert(m.id.as_str());
+            }
+        }
+        if selected.len() == before { break; }
+    }
+    Ok(selected.into_iter().filter(|id| index[id].deployable).map(str::to_owned).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn member(id: &str, root: &str, deps: &[&str], deployable: bool) -> Member {
+        Member { id: id.into(), root: root.into(), deps: deps.iter().map(|x| x.to_string()).collect(), deployable }
+    }
+    fn graph() -> Vec<Member> {
+        vec![
+            member("payments", "apps/payments", &["contracts"], true),
+            member("orders", "apps/orders", &["domain"], true),
+            member("domain", "packages/domain", &["contracts"], false),
+            member("contracts", "packages/contracts", &[], false),
+        ]
+    }
+    fn plan(paths: &[&str]) -> Vec<String> {
+        affected(&graph(), &paths.iter().map(|x| x.to_string()).collect::<Vec<_>>()).unwrap()
+    }
+    #[test] fn leaf() { assert_eq!(plan(&["apps/orders/main.atto"]), vec!["orders"]); }
+    #[test] fn transitive() { assert_eq!(plan(&["packages/contracts/api.atto"]), vec!["orders","payments"]); }
+    #[test] fn clean() { assert!(plan(&[]).is_empty()); }
+    #[test] fn unknown() { assert_eq!(plan(&["README.md"]), vec!["orders","payments"]); }
+    #[test] fn boundary() { assert_eq!(plan(&["apps/orders2/main.atto"]), vec!["orders","payments"]); }
+    #[test] fn rename_both_names() { assert_eq!(plan(&["apps/orders/a.atto","apps/payments/a.atto"]), vec!["orders","payments"]); }
+    #[test] fn graph_change() { assert_eq!(plan(&["apps/orders/.atto.pkg.toml"]), vec!["orders","payments"]); }
+    #[test] fn invalid_path() { assert!(affected(&graph(), &["../x".into()]).is_err()); }
+    #[test] fn missing_dep() { let mut g=graph(); g[0].deps.push("missing".into()); assert!(affected(&g,&[]).is_err()); }
+    #[test] fn cycle() { let mut g=graph(); g[3].deps.push("orders".into()); assert!(affected(&g,&[]).is_err()); }
+    #[test] fn overlap() { let mut g=graph(); g[1].root="apps/payments/nested".into(); assert!(affected(&g,&[]).is_err()); }
+    #[test] fn duplicate() { let mut g=graph(); g.push(g[0].clone()); assert!(affected(&g,&[]).is_err()); }
+    #[test] fn order_independent() {
+        let mut g=graph(); g.reverse();
+        assert_eq!(affected(&g,&["packages/contracts/a.atto".into()]).unwrap(), vec!["orders","payments"]);
+    }
+}
