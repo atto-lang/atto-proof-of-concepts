@@ -147,6 +147,44 @@ mod tests {
         let mut old=graph(); old[0].deps.push("missing".into());
         assert!(plan_between(&old,&graph(),&[]).is_err());
     }
+    // Differentially exercise the ACTUAL Rust planner, not just the JS model.
+    // Enumerate all DAGs on four topologically ordered nodes, all change sets,
+    // and all assignments of deployable roles. Independent recursive oracle.
+    #[test]
+    fn exhaustive_four_member_dag_matches_independent_oracle() {
+        let edges: Vec<(usize, usize)> = (0..4)
+            .flat_map(|i| (i+1..4).map(move |j| (i,j))).collect();
+        let ids: Vec<String> = (0..4).map(|i| format!("m{i}")).collect();
+        fn reaches(node: usize, changed: usize, edges: &[(usize,usize)]) -> bool {
+            changed & (1 << node) != 0 ||
+                edges.iter().any(|&(c,d)| c == node && reaches(d,changed,edges))
+        }
+        let mut count = 0;
+        for graph_bits in 0..(1usize << edges.len()) {
+            let graph_edges: Vec<_> = edges.iter().enumerate()
+                .filter(|(i,_)| graph_bits & (1 << i) != 0)
+                .map(|(_,e)| *e).collect();
+            for changed in 0..16 {
+                let paths: Vec<_> = (0..4).filter(|i| changed & (1 << i) != 0)
+                    .map(|i| format!("packages/m{i}/source.atto")).collect();
+                for units in 0..16 {
+                    let members: Vec<_> = (0..4).map(|i| Member {
+                        id: ids[i].clone(), root: format!("packages/m{i}"),
+                        deps: graph_edges.iter().filter(|&&(c,_)| c == i)
+                            .map(|&(_,d)| ids[d].clone()).collect(),
+                        deployable: units & (1 << i) != 0,
+                    }).collect();
+                    let expected: Vec<_> = (0..4)
+                        .filter(|&i| units & (1 << i) != 0 && reaches(i,changed,&graph_edges))
+                        .map(|i| ids[i].clone()).collect();
+                    assert_eq!(affected(&members,&paths).unwrap(), expected,
+                        "graph={graph_bits} changes={changed} units={units}");
+                    count += 1;
+                }
+            }
+        }
+        assert_eq!(count, 16_384);
+    }
     #[test] fn leaf() { assert_eq!(plan(&["apps/orders/main.atto"]), vec!["orders"]); }
     #[test] fn transitive() { assert_eq!(plan(&["packages/contracts/api.atto"]), vec!["orders","payments"]); }
     #[test] fn clean() { assert!(plan(&[]).is_empty()); }
