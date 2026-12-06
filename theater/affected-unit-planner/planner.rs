@@ -82,6 +82,36 @@ pub fn affected(members: &[Member], changed: &[String]) -> Result<Vec<String>, &
     Ok(selected.into_iter().filter(|id| index[id].deployable).map(str::to_owned).collect())
 }
 
+
+/// Explicit two-tree plan: removed units are retirement candidates, NEVER automatic
+/// deletion. A graph change conservatively rebuilds every remaining unit.
+/// Caller must authenticate both graphs and both sides of the Git diff.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Plan {
+    pub rebuild: Vec<String>,
+    pub retirement_candidates: Vec<String>,
+}
+pub fn plan_between(old: &[Member], new: &[Member], changed: &[String]) -> Result<Plan, &'static str> {
+    affected(old, &[])?;
+    let selected = affected(new, changed)?;
+    let signature = |members: &[Member]| {
+        members.iter().map(|m| {
+            let mut deps = m.deps.clone();
+            deps.sort();
+            (m.id.clone(), (m.root.clone(), deps, m.deployable))
+        }).collect::<BTreeMap<_, _>>()
+    };
+    let old_sig = signature(old);
+    let new_sig = signature(new);
+    let retirement_candidates = old_sig.iter()
+        .filter(|(id, (_, _, deployable))| *deployable && !new_sig.get(*id).is_some_and(|x| x.2))
+        .map(|(id, _)| id.clone()).collect();
+    let rebuild = if old_sig != new_sig {
+        new_sig.iter().filter(|(_, x)| x.2).map(|(id, _)| id.clone()).collect()
+    } else { selected };
+    Ok(Plan { rebuild, retirement_candidates })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,6 +128,24 @@ mod tests {
     }
     fn plan(paths: &[&str]) -> Vec<String> {
         affected(&graph(), &paths.iter().map(|x| x.to_string()).collect::<Vec<_>>()).unwrap()
+    }
+    #[test] fn removed_unit_needs_retirement_review() {
+        let old=graph(); let mut new=graph(); new.remove(0);
+        assert_eq!(plan_between(&old,&new,&[]).unwrap(), Plan {
+            rebuild: vec!["orders".into()], retirement_candidates: vec!["payments".into()]
+        });
+    }
+    #[test] fn dependency_change_without_path_still_rebuilds() {
+        let old=graph(); let mut new=graph(); new[0].deps.clear();
+        assert_eq!(plan_between(&old,&new,&[]).unwrap().rebuild, vec!["orders","payments"]);
+    }
+    #[test] fn graph_permutation_is_not_change() {
+        let old=graph(); let mut new=graph(); new.reverse();
+        assert!(plan_between(&old,&new,&[]).unwrap().rebuild.is_empty());
+    }
+    #[test] fn invalid_old_graph_fails_closed() {
+        let mut old=graph(); old[0].deps.push("missing".into());
+        assert!(plan_between(&old,&graph(),&[]).is_err());
     }
     #[test] fn leaf() { assert_eq!(plan(&["apps/orders/main.atto"]), vec!["orders"]); }
     #[test] fn transitive() { assert_eq!(plan(&["packages/contracts/api.atto"]), vec!["orders","payments"]); }
