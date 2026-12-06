@@ -119,3 +119,7 @@ The historical 70/70 Java guest run remains **limited to 01–70**. Java 25 [CI 
 **October 16, 2026 follow-up:** [CI run #38931053661](https://github.com/scintilla-run-test/gleam-runner-conformance/actions/runs/38931053661) verifies all 20 new examples 71–90 on Java parser/type/ownership (20/20), seven targeted compile-fail fixtures (7/7), and exactly 59 pinned Git blobs. It does not prove any guest run or LLVM conformance for 71–90.
 
 **Java/GraalVM execution follow-up:** [run #38932192949](https://github.com/scintilla-run-test/gleam-runner-conformance/actions/runs/38932192949) passed all 20 added examples (71–90) on both launcher `--check` and real guest execution (exact numbered stdout, exit 0), against pinned PoC `5a72cb9fa6c16808396c4e922e7110fa016c570e` and Java runtime `230258a2f500e26547009f6a947a9f584522de32`. The original 70 samples passed in a separate historical pinned run. This is not one 90/90 same-revision run, and it does not establish LLVM parity or production safety of the distributed/concurrent algorithms.
+
+## Pattern 91 — immediate channel backpressure
+
+The existing [source](91-immediate-channel-backpressure/example.ores) and [expected output](91-immediate-channel-backpressure/expected.stdout) are a draft fixture pair. All compiler and guest execution profiles are **NOT VERIFIED**. Catalog admission does not change historical receipts for patterns 1–90.
