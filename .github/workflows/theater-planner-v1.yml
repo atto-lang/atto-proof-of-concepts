@@ -30,3 +30,4 @@ jobs:
           "$bin" --test-threads=1
           node theater/affected-unit-planner/closure-model.mjs
           node --test theater/affected-unit-planner/git-changes.test.mjs
+          node theater/affected-unit-planner/workspace-manifest.test.mjs
