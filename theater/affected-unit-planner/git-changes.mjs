@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { TextDecoder } from 'node:util';
 const MAX = 8 * 1024 * 1024;
 const oid = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
-const decode = bytes => new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+const decode = bytes => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
 export function gitChanges(root, base, head) {
   if (!oid.test(base) || !oid.test(head)) throw Error('full lowercase object IDs required');
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
@@ -24,7 +24,7 @@ export function gitChanges(root, base, head) {
   };
   const baseTree = resolve(base), headTree = resolve(head);
   // Disable rename detection: a rename becomes deletion + addition, retaining both paths.
-  const raw = decode(git('diff-tree', '--no-commit-id', '-r', '--name-only', '-z', '--no-renames', '--no-ext-diff', '--no-textconv', baseTree, headTree, '--'));
+  const raw = decode(git('diff-tree', '--no-commit-id', '-r', '--name-only', '-z', '--no-renames', '--no-ext-diff', '--no-textconv', '--no-relative', '--ignore-submodules=none', baseTree, headTree, '--'));
   if (raw && !raw.endsWith('\0')) throw Error('incomplete path list');
   const changed = raw ? raw.slice(0, -1).split('\0') : [];
   for (const path of changed) {
