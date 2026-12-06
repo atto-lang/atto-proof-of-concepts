@@ -33,3 +33,33 @@ test('immutable Git snapshots: edits, deletion, rename, mode change, dirty workt
     assert.throws(()=>gitChanges(root,head,git('rev-parse','HEAD')),/unsupported changed path/);
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
+
+test('exhaustive two-path tree differential: all 81 ordered snapshot pairs', () => {
+  const root = mkdtempSync(join(tmpdir(), 'theater-tree-oracle-'));
+  try {
+    const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
+    git('init', '-q'); git('config', 'user.name', 'Fixture'); git('config', 'user.email', 'fixture@example.invalid');
+    const paths = ['apps/orders/main.atto','packages/contracts/api.atto'];
+    const revisions = [];
+    // 0 = absent; 1 = regular file; 2 = executable file with identical bytes.
+    for (let a=0; a<3; a++) for (let b=0; b<3; b++) {
+      const values=[a,b];
+      for (let i=0;i<paths.length;i++) {
+        const p=join(root,paths[i]);
+        if (!values[i]) { rmSync(p,{force:true}); continue; }
+        mkdirSync(join(p,'..'),{recursive:true}); writeFileSync(p,'same\n',{mode:0o644});
+      }
+      git('add','-A');
+      for (let i=0;i<paths.length;i++) if(values[i]) git('update-index',values[i]===2?'--chmod=+x':'--chmod=-x',paths[i]);
+      git('commit','--allow-empty','-qm',`state ${a},${b}`);
+      revisions.push({values,commit:git('rev-parse','HEAD')});
+    }
+    let cases=0;
+    for (const base of revisions) for (const head of revisions) {
+      const expected=paths.filter((_,i)=>base.values[i]!==head.values[i]);
+      assert.deepEqual(gitChanges(root,base.commit,head.commit).changed,expected);
+      cases++;
+    }
+    assert.equal(cases,81);
+  } finally { rmSync(root,{recursive:true,force:true}); }
+});
