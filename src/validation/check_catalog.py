@@ -12,7 +12,7 @@ def _require_fixture(path: Path) -> None:
 
 
 def validate_catalog(src: Path, expected_libraries: int = 60,
-                     expected_patterns: int = 90,
+                     expected_patterns: int = 91,
                      expected_library_probes: int = 32) -> tuple[int, int]:
     """Check exact inventory, directory/file type and linked README contracts."""
     libs_dir, patterns_dir = src / "libraries", src / "patterns"

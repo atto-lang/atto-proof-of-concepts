@@ -1,4 +1,4 @@
-# Design pattern catalog (90)
+# Design pattern catalog (91)
 
 23 classical GoF, 27 enterprise/application/concurrency, 20 advanced systems patterns, and 20 reliability/distributed systems/application/messaging/storage patterns. Curated list, not a measured popularity ranking. Each directory holds a concrete implementation specification; planned does not mean implemented.
 
@@ -96,8 +96,9 @@
 | 88 | [Retry Budget](./88-retry-budget/) | reliability | Bound retry amplification with explicit admission credits. |
 | 89 | [Hedged Requests](./89-hedged-requests/) | reliability | Choose earliest successful completion from primary and hedge. |
 | 90 | [Deadline Propagation](./90-deadline-propagation/) | reliability | Clamp child operation deadlines to an inherited parent limit. |
+| 91 | [Immediate Channel Backpressure](./91-immediate-channel-backpressure/) | actor channels | Immediate admission with recoverable ownership; guest execution not verified. |
 
-Each of the 90 numbered folders has native `example.ores` and `expected.stdout`. The original 70 have historical Java/GraalVM guest evidence; new examples 71–90 have [20/20 pinned Java/GraalVM guest check-and-run passes](https://github.com/scintilla-run-test/gleam-runner-conformance/actions/runs/38932192949), with exact golden stdout. These are separate pinned cohorts, not one 90/90 same-revision test. LLVM parity and distributed-systems concurrency safety remain unverified.
+Each of the 91 numbered folders has native `example.ores` and `expected.stdout`. The original 70 have historical Java/GraalVM guest evidence; new examples 71–90 have [20/20 pinned Java/GraalVM guest check-and-run passes](https://github.com/scintilla-run-test/gleam-runner-conformance/actions/runs/38932192949), with exact golden stdout. These are separate pinned cohorts, not one 90/90 same-revision test. Pattern 91 is a draft source target only; no guest execution is claimed. LLVM parity and distributed-systems concurrency safety remain unverified.
 
 ## Status of individual exercises
 
