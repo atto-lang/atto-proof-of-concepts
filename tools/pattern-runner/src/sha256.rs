@@ -27,9 +27,9 @@ pub fn hex(data: &[u8]) -> String {
         padded.push(0);
     }
     padded.extend_from_slice(&(data.len() as u64).wrapping_mul(8).to_be_bytes());
-    for chunk in padded.chunks_exact(64) {
+    for chunk in padded.as_chunks::<64>().0 {
         let mut w = [0_u32; 64];
-        for (i, four) in chunk.chunks_exact(4).enumerate() {
+        for (i, four) in chunk.as_chunks::<4>().0.iter().enumerate() {
             w[i] = u32::from_be_bytes([four[0], four[1], four[2], four[3]]);
         }
         for i in 16..64 {
