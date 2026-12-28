@@ -39,6 +39,8 @@ jobs:
         run: python3 src/validation/check_catalog.py
       - name: Catalog integrity adversarial self-tests (Python only)
         run: python3 -m unittest discover -s src/validation -p 'test_check_catalog.py' -v
+      - name: Committed catalog tree validation (real tree)
+        run: python3 -m unittest discover -s src/validation -p 'test_real_catalog.py' -v
       - name: Library PoC inventory (structure only)
         run: python3 src/libraries/check_prototypes.py --list
       - name: Six project reference-oracle scenarios (Python only)

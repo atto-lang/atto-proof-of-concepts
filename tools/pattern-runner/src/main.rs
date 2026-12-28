@@ -95,7 +95,7 @@ fn launch() -> Result<i32, String> {
     }
     let root = std::fs::canonicalize(&root)
         .map_err(|error| format!("cannot open repository root: {error}"))?;
-    let cases = discover(&root.join("src/patterns"), 90)
+    let cases = discover(&root.join("src/patterns"), 91)
         .map_err(|error| format!("STRUCTURAL FAILURE: {error}"))?;
     let selected = cases
         .iter()

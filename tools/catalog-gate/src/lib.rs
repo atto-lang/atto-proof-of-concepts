@@ -12,7 +12,7 @@ pub struct Expected {
 
 pub const RELEASE_CATALOG: Expected = Expected {
     libraries: 60,
-    patterns: 90,
+    patterns: 91,
     library_probes: 32,
 };
 

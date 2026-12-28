@@ -6,7 +6,7 @@ Python implementation from PR #16. This is the next stage of issue #15.
 
 ## Intent and scope
 
-- Discover exactly 90 numbered pattern directories and their nonempty
+- Discover exactly 91 numbered pattern directories and their nonempty
   executable example sources and byte-exact numbered PASS oracles.
 - Pin SHA-256 plus device/inode/mode/length of all fixtures before any run;
   verify before/after selected cases and revalidate the full inventory,
