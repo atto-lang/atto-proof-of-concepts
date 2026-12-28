@@ -12,7 +12,7 @@ pub struct Expected {
 
 pub const RELEASE_CATALOG: Expected = Expected {
     libraries: 60,
-    patterns: 90,
+    patterns: 91,
     library_probes: 32,
 };
 
@@ -28,9 +28,8 @@ fn failure(message: impl Into<String>) -> io::Error {
 }
 
 fn regular_file(path: &Path) -> io::Result<()> {
-    let metadata = fs::symlink_metadata(path).map_err(|error| {
-        failure(format!("missing catalog file {}: {error}", path.display()))
-    })?;
+    let metadata = fs::symlink_metadata(path)
+        .map_err(|error| failure(format!("missing catalog file {}: {error}", path.display())))?;
     if !metadata.file_type().is_file() {
         return Err(failure(format!(
             "symlinked or non-regular catalog file: {}",
@@ -42,7 +41,10 @@ fn regular_file(path: &Path) -> io::Result<()> {
 
 fn real_directory(path: &Path) -> io::Result<()> {
     let metadata = fs::symlink_metadata(path).map_err(|error| {
-        failure(format!("missing catalog directory {}: {error}", path.display()))
+        failure(format!(
+            "missing catalog directory {}: {error}",
+            path.display()
+        ))
     })?;
     if !metadata.file_type().is_dir() {
         return Err(failure(format!(
@@ -101,9 +103,10 @@ fn catalog_directories(root: &Path, patterns: bool) -> io::Result<Vec<(String, P
     let mut found = Vec::new();
     for entry in fs::read_dir(root)? {
         let entry = entry?;
-        let name = entry.file_name().into_string().map_err(|_| {
-            failure(format!("non-UTF-8 catalog entry under {}", root.display()))
-        })?;
+        let name = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| failure(format!("non-UTF-8 catalog entry under {}", root.display())))?;
         let selected = if patterns {
             pattern_number(&name).is_some()
         } else {
@@ -162,7 +165,10 @@ pub fn validate(root: &Path, expected: Expected) -> io::Result<Counts> {
     }
     let mut library_probes = 0;
     for (name, directory) in &libraries {
-        let source = directory.join("example.ores");
+        if fixture_exists(&directory.join("example.ores"))? {
+            return Err(failure("legacy .ores source forbidden"));
+        }
+        let source = directory.join("example.atto");
         let oracle = directory.join("expected.stdout");
         if fixture_exists(&source)? || fixture_exists(&oracle)? {
             nonempty_source(&source)?;
@@ -178,8 +184,14 @@ pub fn validate(root: &Path, expected: Expected) -> io::Result<Counts> {
     }
     for (name, directory) in &patterns {
         let number = pattern_number(name).expect("filtered pattern name");
-        nonempty_source(&directory.join("example.ores"))?;
-        exact_oracle(&directory.join("expected.stdout"), &format!("PASS:{number}\n"))?;
+        if fixture_exists(&directory.join("example.ores"))? {
+            return Err(failure("legacy .ores source forbidden"));
+        }
+        nonempty_source(&directory.join("example.atto"))?;
+        exact_oracle(
+            &directory.join("expected.stdout"),
+            &format!("PASS:{number}\n"),
+        )?;
     }
     for relative in [
         "README.md",
@@ -213,10 +225,8 @@ mod tests {
     impl Fixture {
         fn new() -> Self {
             let id = NEXT.fetch_add(1, Ordering::Relaxed);
-            let root = std::env::temp_dir().join(format!(
-                "oreslang-poc-catalog-{}-{id}",
-                std::process::id()
-            ));
+            let root = std::env::temp_dir()
+                .join(format!("oreslang-poc-catalog-{}-{id}", std::process::id()));
             fs::create_dir(&root).expect("fresh test directory");
             for area in ["libraries", "patterns", "validation"] {
                 fs::create_dir(root.join(area)).unwrap();
@@ -227,14 +237,14 @@ mod tests {
                 let dir = root.join("libraries").join(name);
                 fs::create_dir(&dir).unwrap();
                 fs::write(dir.join("README.md"), "## Status: planned\n").unwrap();
-                fs::write(dir.join("example.ores"), "pub routine main(): void {}\n").unwrap();
+                fs::write(dir.join("example.atto"), "pub routine main(): void {}\n").unwrap();
                 fs::write(dir.join("expected.stdout"), format!("PASS:{name}\n")).unwrap();
             }
             for name in ["01-alpha", "02-beta"] {
                 let dir = root.join("patterns").join(name);
                 fs::create_dir(&dir).unwrap();
                 fs::write(dir.join("README.md"), "## Status: prototype\n").unwrap();
-                fs::write(dir.join("example.ores"), "pub routine main(): void {}\n").unwrap();
+                fs::write(dir.join("example.atto"), "pub routine main(): void {}\n").unwrap();
                 fs::write(
                     dir.join("expected.stdout"),
                     format!("PASS:{}\n", pattern_number(name).unwrap()),
@@ -274,11 +284,39 @@ mod tests {
 
     #[test]
     fn missing_pattern_fixture_rejected() {
-        for name in ["example.ores", "expected.stdout"] {
+        for name in ["example.atto", "expected.stdout"] {
             let fixture = Fixture::new();
             fs::remove_file(fixture.path(&format!("patterns/01-alpha/{name}"))).unwrap();
             assert!(fixture.check().is_err());
         }
+    }
+
+    #[test]
+    fn legacy_ores_sources_rejected_even_with_valid_atto_files() {
+        for relative in [
+            "patterns/01-alpha/example.ores",
+            "libraries/oreslang-a/example.ores",
+        ] {
+            let fixture = Fixture::new();
+            fs::write(fixture.path(relative), "pub routine main(): void {}\n").unwrap();
+            let error = fixture
+                .check()
+                .expect_err("legacy source should fail closed");
+            assert!(error.to_string().contains("legacy .ores"));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn dangling_legacy_ores_symlink_rejected() {
+        use std::os::unix::fs::symlink;
+        let fixture = Fixture::new();
+        symlink(
+            fixture.path("absent-legacy-target"),
+            fixture.path("patterns/01-alpha/example.ores"),
+        )
+        .unwrap();
+        assert!(fixture.check().is_err());
     }
 
     #[test]
@@ -287,7 +325,11 @@ mod tests {
         fs::write(fixture.path("patterns/02-beta/expected.stdout"), "PASS:1\n").unwrap();
         assert!(fixture.check().is_err());
         let fixture = Fixture::new();
-        fs::write(fixture.path("libraries/oreslang-b/expected.stdout"), "PASS:x\n").unwrap();
+        fs::write(
+            fixture.path("libraries/oreslang-b/expected.stdout"),
+            "PASS:x\n",
+        )
+        .unwrap();
         assert!(fixture.check().is_err());
     }
 
@@ -314,7 +356,7 @@ mod tests {
 
     #[test]
     fn incomplete_library_pair_rejected() {
-        for name in ["example.ores", "expected.stdout"] {
+        for name in ["example.atto", "expected.stdout"] {
             let fixture = Fixture::new();
             fs::remove_file(fixture.path(&format!("libraries/oreslang-a/{name}"))).unwrap();
             assert!(fixture.check().is_err());
@@ -324,7 +366,7 @@ mod tests {
     #[test]
     fn missing_library_probe_count_rejected() {
         let fixture = Fixture::new();
-        fs::remove_file(fixture.path("libraries/oreslang-a/example.ores")).unwrap();
+        fs::remove_file(fixture.path("libraries/oreslang-a/example.atto")).unwrap();
         fs::remove_file(fixture.path("libraries/oreslang-a/expected.stdout")).unwrap();
         assert!(fixture.check().is_err());
     }
@@ -332,7 +374,7 @@ mod tests {
     #[test]
     fn empty_source_rejected() {
         let fixture = Fixture::new();
-        fs::write(fixture.path("patterns/01-alpha/example.ores"), " \n").unwrap();
+        fs::write(fixture.path("patterns/01-alpha/example.atto"), " \n").unwrap();
         assert!(fixture.check().is_err());
     }
 
@@ -354,7 +396,7 @@ mod tests {
     #[test]
     fn symlinked_source_and_oracle_rejected() {
         use std::os::unix::fs::symlink;
-        for name in ["example.ores", "expected.stdout"] {
+        for name in ["example.atto", "expected.stdout"] {
             let fixture = Fixture::new();
             let path = fixture.path(&format!("patterns/01-alpha/{name}"));
             let other = fixture.path("original-file");

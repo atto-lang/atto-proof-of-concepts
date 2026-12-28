@@ -21,7 +21,10 @@ fn invalid(text: impl Into<String>) -> io::Error {
 
 fn real_dir(path: &Path) -> io::Result<()> {
     if !fs::symlink_metadata(path)?.file_type().is_dir() {
-        return Err(invalid(format!("symlinked/non-directory path: {}", path.display())));
+        return Err(invalid(format!(
+            "symlinked/non-directory path: {}",
+            path.display()
+        )));
     }
     Ok(())
 }
@@ -29,7 +32,10 @@ fn real_dir(path: &Path) -> io::Result<()> {
 fn regular(path: &Path) -> io::Result<Metadata> {
     let metadata = fs::symlink_metadata(path)?;
     if !metadata.file_type().is_file() {
-        return Err(invalid(format!("symlinked/non-regular fixture: {}", path.display())));
+        return Err(invalid(format!(
+            "symlinked/non-regular fixture: {}",
+            path.display()
+        )));
     }
     if metadata.len() > MAX_FIXTURE_BYTES {
         return Err(invalid(format!("oversized fixture: {}", path.display())));
@@ -49,10 +55,15 @@ fn read_fixture(path: &Path) -> io::Result<Vec<u8>> {
         || opened.mode() != before.mode()
         || opened.len() != before.len()
     {
-        return Err(invalid(format!("fixture replaced during open: {}", path.display())));
+        return Err(invalid(format!(
+            "fixture replaced during open: {}",
+            path.display()
+        )));
     }
     let mut data = Vec::new();
-    Read::by_ref(&mut file).take(MAX_FIXTURE_BYTES + 1).read_to_end(&mut data)?;
+    Read::by_ref(&mut file)
+        .take(MAX_FIXTURE_BYTES + 1)
+        .read_to_end(&mut data)?;
     if data.len() as u64 > MAX_FIXTURE_BYTES {
         return Err(invalid(format!("oversized fixture: {}", path.display())));
     }
@@ -68,7 +79,10 @@ fn read_fixture(path: &Path) -> io::Result<Vec<u8>> {
         || after_path.len() != before.len()
         || data.len() as u64 != before.len()
     {
-        return Err(invalid(format!("fixture mutated during read: {}", path.display())));
+        return Err(invalid(format!(
+            "fixture mutated during read: {}",
+            path.display()
+        )));
     }
     Ok(data)
 }
@@ -135,9 +149,16 @@ pub fn discover(patterns: &Path, expected_count: usize) -> io::Result<Vec<Case>>
             .file_name()
             .into_string()
             .map_err(|_| invalid("non-UTF-8 pattern directory name"))?;
-        let Some(number) = numbered(&name) else { continue };
+        let Some(number) = numbered(&name) else {
+            continue;
+        };
         real_dir(&entry.path())?;
-        let source = entry.path().join("example.ores");
+        match fs::symlink_metadata(entry.path().join("example.ores")) {
+            Ok(_) => return Err(invalid("legacy .ores source forbidden")),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
+        }
+        let source = entry.path().join("example.atto");
         let oracle = entry.path().join("expected.stdout");
         let source_fp = fingerprint(&source)?;
         let oracle_fp = fingerprint(&oracle)?;
@@ -149,19 +170,31 @@ pub fn discover(patterns: &Path, expected_count: usize) -> io::Result<Vec<Case>>
             .map_err(|_| invalid(format!("{name}: non-UTF-8 pattern source")))?;
         if body.matches('{').count() != body.matches('}').count()
             || body.matches("pub routine main(").count()
-                + body.matches("pub async routine main(").count() != 1
+                + body.matches("pub async routine main(").count()
+                != 1
             || !body.contains(&format!("PASS:{number}"))
             || !body.contains(&format!("FAIL:{number}:"))
         {
-            return Err(invalid(format!("{name}: structural entrypoint/marker mismatch")));
+            return Err(invalid(format!(
+                "{name}: structural entrypoint/marker mismatch"
+            )));
         }
         cases.push(Case {
-            number, name, source, oracle, expected, source_fp, oracle_fp,
+            number,
+            name,
+            source,
+            oracle,
+            expected,
+            source_fp,
+            oracle_fp,
         });
     }
     cases.sort_by_key(|item| item.number);
     if cases.len() != expected_count
-        || cases.iter().enumerate().any(|(index, case)| case.number != index + 1)
+        || cases
+            .iter()
+            .enumerate()
+            .any(|(index, case)| case.number != index + 1)
     {
         return Err(invalid(format!(
             "expected {expected_count} contiguous numbered patterns starting at 01"
@@ -174,26 +207,39 @@ pub fn protect_report_path(path: &Path, cases: &[Case]) -> io::Result<()> {
     let resolved = if path.exists() || fs::symlink_metadata(path).is_ok() {
         fs::canonicalize(path)?
     } else {
-        let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
         fs::canonicalize(parent)?.join(
-            path.file_name().ok_or_else(|| invalid("invalid report file name"))?,
+            path.file_name()
+                .ok_or_else(|| invalid("invalid report file name"))?,
         )
     };
     // The report must never replace another catalog entry (including READMEs),
     // not merely avoid the two executable fixtures.
-    let destination_parent = path.parent()
+    let destination_parent = path
+        .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let destination = fs::canonicalize(destination_parent)?.join(
-        path.file_name().ok_or_else(|| invalid("missing report filename"))?,
+        path.file_name()
+            .ok_or_else(|| invalid("missing report filename"))?,
     );
     let patterns_root = fs::canonicalize(
-        cases.first().ok_or_else(|| invalid("empty catalog"))?
-            .source.parent().ok_or_else(|| invalid("missing pattern parent"))?
-            .parent().ok_or_else(|| invalid("missing catalog root"))?,
+        cases
+            .first()
+            .ok_or_else(|| invalid("empty catalog"))?
+            .source
+            .parent()
+            .ok_or_else(|| invalid("missing pattern parent"))?
+            .parent()
+            .ok_or_else(|| invalid("missing catalog root"))?,
     )?;
     if destination.starts_with(&patterns_root) {
-        return Err(invalid("reports may not be written inside the pattern catalog"));
+        return Err(invalid(
+            "reports may not be written inside the pattern catalog",
+        ));
     }
     let existing = fs::metadata(path).ok();
     for case in cases {
@@ -225,7 +271,9 @@ pub fn parse_argv(input: &str) -> io::Result<Vec<String>> {
             (Some('\''), _) => token.push(c),
             (Some('"'), '"') => quote = None,
             (Some('"'), '\\') => {
-                let next = iter.next().ok_or_else(|| invalid("trailing command escape"))?;
+                let next = iter
+                    .next()
+                    .ok_or_else(|| invalid("trailing command escape"))?;
                 // POSIX double-quoted backslashes only escape $, backtick,
                 // a double quote, a backslash, or a line continuation.
                 if matches!(next, '$' | '`' | '"' | '\\') {
@@ -236,10 +284,19 @@ pub fn parse_argv(input: &str) -> io::Result<Vec<String>> {
                 }
             }
             (Some('"'), _) => token.push(c),
-            (None, '\'') => { quote = Some('\''); active = true; }
-            (None, '"') => { quote = Some('"'); active = true; }
+            (None, '\'') => {
+                quote = Some('\'');
+                active = true;
+            }
+            (None, '"') => {
+                quote = Some('"');
+                active = true;
+            }
             (None, '\\') => {
-                token.push(iter.next().ok_or_else(|| invalid("trailing command escape"))?);
+                token.push(
+                    iter.next()
+                        .ok_or_else(|| invalid("trailing command escape"))?,
+                );
                 active = true;
             }
             (None, c) if c.is_whitespace() => {
@@ -248,7 +305,10 @@ pub fn parse_argv(input: &str) -> io::Result<Vec<String>> {
                     active = false;
                 }
             }
-            (None, c) => { token.push(c); active = true; }
+            (None, c) => {
+                token.push(c);
+                active = true;
+            }
             (Some(_), _) => unreachable!("quote only holds ' or \""),
         }
     }
@@ -259,9 +319,15 @@ pub fn parse_argv(input: &str) -> io::Result<Vec<String>> {
         tokens.push(token);
     }
     if tokens.is_empty()
-        || tokens.iter().map(|t| t.matches("{source}").count()).sum::<usize>() != 1
+        || tokens
+            .iter()
+            .map(|t| t.matches("{source}").count())
+            .sum::<usize>()
+            != 1
     {
-        return Err(invalid("runner argv must contain exactly one {source} placeholder"));
+        return Err(invalid(
+            "runner argv must contain exactly one {source} placeholder",
+        ));
     }
     Ok(tokens)
 }
@@ -289,13 +355,22 @@ fn read_pipe(mut reader: impl Read + Send + 'static, stream: usize, tx: SyncSend
         let mut buffer = [0_u8; 4096];
         loop {
             match reader.read(&mut buffer) {
-                Ok(0) => { let _ = tx.send(PipeEvent::End); return; }
+                Ok(0) => {
+                    let _ = tx.send(PipeEvent::End);
+                    return;
+                }
                 Ok(n) => {
-                    if tx.send(PipeEvent::Chunk(stream, buffer[..n].to_vec())).is_err() {
+                    if tx
+                        .send(PipeEvent::Chunk(stream, buffer[..n].to_vec()))
+                        .is_err()
+                    {
                         return;
                     }
                 }
-                Err(_) => { let _ = tx.send(PipeEvent::ReadError); return; }
+                Err(_) => {
+                    let _ = tx.send(PipeEvent::ReadError);
+                    return;
+                }
             }
         }
     });
@@ -343,13 +418,17 @@ fn exited_but_unreaped(pid: u32) -> io::Result<bool> {
 
 #[cfg(not(target_os = "linux"))]
 fn exited_but_unreaped(_pid: u32) -> io::Result<bool> {
-    Err(invalid("non-reaping group-safe child wait is supported on Linux only"))
+    Err(invalid(
+        "non-reaping group-safe child wait is supported on Linux only",
+    ))
 }
 
 /// Group-wide termination. POSIX group leader was established with process_group(0).
 fn kill_group(pid: u32) {
     // SAFETY: negative PID addresses only the new child process group.
-    unsafe { let _ = kill(-(pid as i32), 9); }
+    unsafe {
+        let _ = kill(-(pid as i32), 9);
+    }
 }
 
 /// Child stdout/stderr are drained concurrently through a capacity-4 channel.
@@ -367,12 +446,16 @@ pub fn bounded_run(
     }
     if cancellation.load(Ordering::SeqCst) != 0 {
         return Ok(BoundedOutcome {
-            exit_code: None, stdout: vec![], stderr: vec![],
-            truncated: false, error: Some("cancelled"),
+            exit_code: None,
+            stdout: vec![],
+            stderr: vec![],
+            truncated: false,
+            error: Some("cancelled"),
         });
     }
     let mut command = Command::new(&argv[0]);
-    command.args(&argv[1..])
+    command
+        .args(&argv[1..])
         .current_dir(cwd)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -381,8 +464,22 @@ pub fn bounded_run(
     let mut child = command.spawn()?;
     let child_pid = child.id();
     let (tx, rx) = mpsc::sync_channel(4);
-    read_pipe(child.stdout.take().ok_or_else(|| invalid("stdout pipe missing"))?, 0, tx.clone());
-    read_pipe(child.stderr.take().ok_or_else(|| invalid("stderr pipe missing"))?, 1, tx);
+    read_pipe(
+        child
+            .stdout
+            .take()
+            .ok_or_else(|| invalid("stdout pipe missing"))?,
+        0,
+        tx.clone(),
+    );
+    read_pipe(
+        child
+            .stderr
+            .take()
+            .ok_or_else(|| invalid("stderr pipe missing"))?,
+        1,
+        tx,
+    );
     let deadline = Instant::now() + timeout;
     let mut output: [Vec<u8>; 2] = [Vec::new(), Vec::new()];
     let mut ended = 0_usize;
@@ -430,7 +527,7 @@ pub fn bounded_run(
                 break;
             }
         }
-    };
+    }
     // Always retire the entire process group, including after a zero-exit
     // guest. A runner may fork a background grandchild that closes its pipe
     // handles, allowing EOF and a false "clean shutdown" while it survives.
@@ -447,7 +544,11 @@ pub fn bounded_run(
     // the group signal above. Reap only after that signal is sent.
     let final_status = child.wait()?;
     Ok(BoundedOutcome {
-        exit_code: if error.is_none() { final_status.code() } else { None },
+        exit_code: if error.is_none() {
+            final_status.code()
+        } else {
+            None
+        },
         stdout: std::mem::take(&mut output[0]),
         stderr: std::mem::take(&mut output[1]),
         truncated,
@@ -463,7 +564,10 @@ pub enum Mode {
 
 impl Mode {
     pub fn label(self) -> &'static str {
-        match self { Self::Run => "run", Self::Compile => "compile" }
+        match self {
+            Self::Run => "run",
+            Self::Compile => "compile",
+        }
     }
 }
 
@@ -522,16 +626,23 @@ pub fn execute(
     options: &Options,
     cancellation: &AtomicI32,
 ) -> io::Result<Report> {
-    if options.timeout.is_zero() || options.max_output == 0 || options.max_output > MAX_OUTPUT_BYTES {
+    if options.timeout.is_zero() || options.max_output == 0 || options.max_output > MAX_OUTPUT_BYTES
+    {
         return Err(invalid("timeout/output limit out of range"));
     }
     if options.require_revision && !is_sha(&options.revision) {
         return Err(invalid("compiler revision must be 40 hexadecimal digits"));
     }
     let template = parse_argv(&options.command_template)?;
-    let selected = cases.iter().filter(|case| {
-        options.filter_prefix.as_ref().is_none_or(|prefix| case.name.starts_with(prefix))
-    }).collect::<Vec<_>>();
+    let selected = cases
+        .iter()
+        .filter(|case| {
+            options
+                .filter_prefix
+                .as_ref()
+                .is_none_or(|prefix| case.name.starts_with(prefix))
+        })
+        .collect::<Vec<_>>();
     if selected.is_empty() {
         return Err(invalid("pattern selection contains no cases"));
     }
@@ -549,8 +660,8 @@ pub fn execute(
         results: Vec::with_capacity(selected.len()),
     };
     for case in selected {
-        let stable_before = unchanged(&case.source, &case.source_fp)
-            && unchanged(&case.oracle, &case.oracle_fp);
+        let stable_before =
+            unchanged(&case.source, &case.source_fp) && unchanged(&case.oracle, &case.oracle_fp);
         let mut result = CaseResult {
             pattern: case.name.clone(),
             source_sha256: case.source_fp.digest.clone(),
@@ -558,16 +669,26 @@ pub fn execute(
             inputs_unchanged: stable_before,
             success: false,
             exit_code: None,
-            stdout: vec![], stderr: vec![], error: None, output_truncated: false,
+            stdout: vec![],
+            stderr: vec![],
+            error: None,
+            output_truncated: false,
         };
         if !stable_before {
             result.error = Some("fixture changed before invocation".to_owned());
         } else {
             let source = fs::canonicalize(&case.source)?;
-            let argv = template.iter().map(|part| {
-                part.replace("{source}", &source.to_string_lossy())
-            }).collect::<Vec<_>>();
-            match bounded_run(&argv, root, options.timeout, options.max_output, cancellation) {
+            let argv = template
+                .iter()
+                .map(|part| part.replace("{source}", &source.to_string_lossy()))
+                .collect::<Vec<_>>();
+            match bounded_run(
+                &argv,
+                root,
+                options.timeout,
+                options.max_output,
+                cancellation,
+            ) {
                 Ok(outcome) => {
                     result.exit_code = outcome.exit_code;
                     result.stdout = outcome.stdout;
@@ -603,7 +724,9 @@ pub fn execute(
     });
     if !report.catalog_unchanged {
         for item in &mut report.results {
-            let Some(case) = cases.iter().find(|c| c.name == item.pattern) else { continue };
+            let Some(case) = cases.iter().find(|c| c.name == item.pattern) else {
+                continue;
+            };
             if !unchanged(&case.source, &case.source_fp)
                 || !unchanged(&case.oracle, &case.oracle_fp)
             {
@@ -645,15 +768,42 @@ impl Report {
         let _ = writeln!(output, "{{");
         let _ = writeln!(output, "  \"backend\": {},", json_quote(&self.backend));
         let _ = writeln!(output, "  \"mode\": {},", json_quote(self.mode));
-        let _ = writeln!(output, "  \"compiler_revision\": {},", json_quote(&self.revision));
-        let _ = writeln!(output, "  \"provenance\": \"caller-supplied labels; verify independently\",");
-        let _ = writeln!(output, "  \"runner_command_sha256\": {},", json_quote(&self.command_digest));
-        let _ = writeln!(output, "  \"revision_format_verified\": {},", self.require_revision);
+        let _ = writeln!(
+            output,
+            "  \"compiler_revision\": {},",
+            json_quote(&self.revision)
+        );
+        let _ = writeln!(
+            output,
+            "  \"provenance\": \"caller-supplied labels; verify independently\","
+        );
+        let _ = writeln!(
+            output,
+            "  \"runner_command_sha256\": {},",
+            json_quote(&self.command_digest)
+        );
+        let _ = writeln!(
+            output,
+            "  \"revision_format_verified\": {},",
+            self.require_revision
+        );
         let _ = writeln!(output, "  \"selected\": {},", self.selected);
         let _ = writeln!(output, "  \"inventory_total\": {},", self.total);
-        let _ = writeln!(output, "  \"complete_catalog\": {},", self.selected == self.total);
-        let _ = writeln!(output, "  \"catalog_inputs_unchanged\": {},", self.catalog_unchanged);
-        let _ = writeln!(output, "  \"output_oracle_matched\": {},", self.mode == "run" && self.passed_all());
+        let _ = writeln!(
+            output,
+            "  \"complete_catalog\": {},",
+            self.selected == self.total
+        );
+        let _ = writeln!(
+            output,
+            "  \"catalog_inputs_unchanged\": {},",
+            self.catalog_unchanged
+        );
+        let _ = writeln!(
+            output,
+            "  \"output_oracle_matched\": {},",
+            self.mode == "run" && self.passed_all()
+        );
         let _ = writeln!(output, "  \"allow_stderr\": {},", self.allow_stderr);
         let _ = writeln!(output, "  \"max_output_bytes\": {},", self.max_output);
         let _ = writeln!(output, "  \"passed\": {},", self.passed());
@@ -661,16 +811,40 @@ impl Report {
         let _ = writeln!(output, "  \"results\": [");
         for (index, result) in self.results.iter().enumerate() {
             let _ = writeln!(output, "    {{");
-            let _ = writeln!(output, "      \"pattern\": {},", json_quote(&result.pattern));
-            let _ = writeln!(output, "      \"source_sha256\": {},", json_quote(&result.source_sha256));
-            let _ = writeln!(output, "      \"oracle_sha256\": {},", json_quote(&result.oracle_sha256));
-            let _ = writeln!(output, "      \"inputs_unchanged\": {},", result.inputs_unchanged);
+            let _ = writeln!(
+                output,
+                "      \"pattern\": {},",
+                json_quote(&result.pattern)
+            );
+            let _ = writeln!(
+                output,
+                "      \"source_sha256\": {},",
+                json_quote(&result.source_sha256)
+            );
+            let _ = writeln!(
+                output,
+                "      \"oracle_sha256\": {},",
+                json_quote(&result.oracle_sha256)
+            );
+            let _ = writeln!(
+                output,
+                "      \"inputs_unchanged\": {},",
+                result.inputs_unchanged
+            );
             let _ = writeln!(output, "      \"success\": {},", result.success);
             match result.exit_code {
-                Some(code) => { let _ = writeln!(output, "      \"exit_code\": {code},"); }
-                None => { let _ = writeln!(output, "      \"exit_code\": null,"); }
+                Some(code) => {
+                    let _ = writeln!(output, "      \"exit_code\": {code},");
+                }
+                None => {
+                    let _ = writeln!(output, "      \"exit_code\": null,");
+                }
             }
-            let _ = writeln!(output, "      \"output_truncated\": {},", result.output_truncated);
+            let _ = writeln!(
+                output,
+                "      \"output_truncated\": {},",
+                result.output_truncated
+            );
             let _ = writeln!(output, "      \"stdout_bytes\": {},", result.stdout.len());
             let _ = writeln!(output, "      \"stderr_bytes\": {},", result.stderr.len());
             // Never persist raw subprocess output in portable JSON receipts:
@@ -678,15 +852,35 @@ impl Report {
             // customer input or source bytes into stdout/stderr.
             // Lengths and hashes preserve comparison handles without
             // accidentally placing plaintext diagnostics in CI artifacts.
-            let _ = writeln!(output, "      \"stdout_sha256\": {},", json_quote(&sha256::hex(&result.stdout)));
-            let _ = writeln!(output, "      \"stderr_sha256\": {},", json_quote(&sha256::hex(&result.stderr)));
+            let _ = writeln!(
+                output,
+                "      \"stdout_sha256\": {},",
+                json_quote(&sha256::hex(&result.stdout))
+            );
+            let _ = writeln!(
+                output,
+                "      \"stderr_sha256\": {},",
+                json_quote(&sha256::hex(&result.stderr))
+            );
             let _ = writeln!(output, "      \"stdout_redacted\": true,");
             let _ = writeln!(output, "      \"stderr_redacted\": true,");
             match &result.error {
-                Some(error) => { let _ = writeln!(output, "      \"error\": {}", json_quote(error)); }
-                None => { let _ = writeln!(output, "      \"error\": null"); }
+                Some(error) => {
+                    let _ = writeln!(output, "      \"error\": {}", json_quote(error));
+                }
+                None => {
+                    let _ = writeln!(output, "      \"error\": null");
+                }
             }
-            let _ = writeln!(output, "    }}{}", if index + 1 == self.results.len() { "" } else { "," });
+            let _ = writeln!(
+                output,
+                "    }}{}",
+                if index + 1 == self.results.len() {
+                    ""
+                } else {
+                    ","
+                }
+            );
         }
         let _ = writeln!(output, "  ]");
         let _ = writeln!(output, "}}");
@@ -698,8 +892,12 @@ impl Report {
 /// file never follows a late symlink in the destination itself.
 pub fn publish_report(path: &Path, json: &str) -> io::Result<()> {
     use std::os::unix::fs::OpenOptionsExt;
-    let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    let nanos = SystemTime::now().duration_since(UNIX_EPOCH)
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
         .map_err(|_| invalid("system clock before epoch"))?
         .as_nanos();
     for attempt in 0..16 {
@@ -707,7 +905,12 @@ pub fn publish_report(path: &Path, json: &str) -> io::Result<()> {
             ".oreslang-pattern-report-{}-{nanos}-{attempt}.tmp",
             std::process::id()
         ));
-        match OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary) {
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&temporary)
+        {
             Ok(mut file) => {
                 let result = (|| {
                     file.write_all(json.as_bytes())?;
@@ -739,12 +942,15 @@ mod tests {
         fn new() -> Self {
             let id = NEXT.fetch_add(1, Ordering::Relaxed);
             let path = std::env::temp_dir().join(format!(
-                "oreslang-pattern-rust-test-{}-{id}", std::process::id()
+                "oreslang-pattern-rust-test-{}-{id}",
+                std::process::id()
             ));
             fs::create_dir(&path).unwrap();
             Self(path)
         }
-        fn root(&self) -> &Path { &self.0 }
+        fn root(&self) -> &Path {
+            &self.0
+        }
         fn cases(&self) -> Vec<Case> {
             discover(&self.0, 2).unwrap()
         }
@@ -753,15 +959,18 @@ mod tests {
                 let case = self.0.join(format!("{n:02}-fixture"));
                 fs::create_dir(&case).unwrap();
                 fs::write(
-                    case.join("example.ores"),
+                    case.join("example.atto"),
                     format!("pub routine main() {{ \"PASS:{n}\"; \"FAIL:{n}:x\"; }}"),
-                ).unwrap();
+                )
+                .unwrap();
                 fs::write(case.join("expected.stdout"), format!("PASS:{n}\n")).unwrap();
             }
         }
     }
     impl Drop for Temp {
-        fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); }
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
     }
 
     fn options(command_template: &str) -> Options {
@@ -796,8 +1005,8 @@ mod tests {
         assert!(discover(dir.root(), 2).is_err());
         let dir = Temp::new();
         dir.setup_cases();
-        let source = dir.root().join("01-fixture/example.ores");
-        let real = dir.root().join("real.ores");
+        let source = dir.root().join("01-fixture/example.atto");
+        let real = dir.root().join("real.atto");
         fs::rename(&source, &real).unwrap();
         std::os::unix::fs::symlink(&real, &source).unwrap();
         assert!(discover(dir.root(), 2).is_err());
@@ -814,8 +1023,18 @@ mod tests {
 
     #[test]
     fn quoted_argv_parsing_never_invokes_a_shell_implicitly() {
-        let parsed = parse_argv("runner --flag 'arg with spaces' \"another arg\" {source}").unwrap();
-        assert_eq!(parsed, vec!["runner", "--flag", "arg with spaces", "another arg", "{source}"]);
+        let parsed =
+            parse_argv("runner --flag 'arg with spaces' \"another arg\" {source}").unwrap();
+        assert_eq!(
+            parsed,
+            vec![
+                "runner",
+                "--flag",
+                "arg with spaces",
+                "another arg",
+                "{source}"
+            ]
+        );
         assert!(parse_argv("runner 'oops {source}").is_err());
         assert!(parse_argv("runner --foo").is_err());
         assert!(parse_argv("runner {source} {source}").is_err());
@@ -846,7 +1065,7 @@ mod tests {
         let cases = dir.cases();
         let pinned = &cases[0].source_fp;
         let source = &cases[0].source;
-        let clone = dir.root().join("replacement.ores");
+        let clone = dir.root().join("replacement.atto");
         fs::write(&clone, fs::read(source).unwrap()).unwrap();
         fs::rename(&clone, source).unwrap();
         assert!(!unchanged(source, pinned));
@@ -895,7 +1114,8 @@ mod tests {
         let dir = Temp::new();
         dir.setup_cases();
         let cases = dir.cases();
-        let mut opts = options("sh -c 'printf SENSITIVE_STDOUT; printf SENSITIVE_STDERR >&2' {source}");
+        let mut opts =
+            options("sh -c 'printf SENSITIVE_STDOUT; printf SENSITIVE_STDERR >&2' {source}");
         opts.mode = Mode::Compile;
         let report = execute(dir.root(), &cases, &opts, &AtomicI32::new(0)).unwrap();
         let json = report.to_json();
@@ -930,9 +1150,13 @@ mod tests {
         let report = execute(dir.root(), &cases, &opts, &AtomicI32::new(0)).unwrap();
         assert!(report.passed_all());
         let opts = options("sh -c 'printf \"PASS:2\\n\"' {source}");
-        assert!(!execute(dir.root(), &cases, &opts, &AtomicI32::new(0)).unwrap().passed_all());
+        assert!(!execute(dir.root(), &cases, &opts, &AtomicI32::new(0))
+            .unwrap()
+            .passed_all());
         let opts = options("sh -c 'printf \"PASS:1\\n\"; echo diagnostic >&2' {source}");
-        assert!(!execute(dir.root(), &cases, &opts, &AtomicI32::new(0)).unwrap().passed_all());
+        assert!(!execute(dir.root(), &cases, &opts, &AtomicI32::new(0))
+            .unwrap()
+            .passed_all());
     }
 
     #[test]
@@ -942,15 +1166,34 @@ mod tests {
         let cases = dir.cases();
         let mut opts = options("sh -c 'exit 0' {source}");
         opts.mode = Mode::Compile;
-        assert!(execute(dir.root(), &cases, &opts, &AtomicI32::new(0)).unwrap().passed_all());
-        assert!(!execute(dir.root(), &cases, &options("sh -c 'exit 0' {source}"), &AtomicI32::new(0))
-            .unwrap().passed_all());
+        assert!(execute(dir.root(), &cases, &opts, &AtomicI32::new(0))
+            .unwrap()
+            .passed_all());
+        assert!(!execute(
+            dir.root(),
+            &cases,
+            &options("sh -c 'exit 0' {source}"),
+            &AtomicI32::new(0)
+        )
+        .unwrap()
+        .passed_all());
     }
 
     #[test]
     fn live_output_cap_terminates_producer() {
-        let argv = vec!["sh".into(), "-c".into(), "while :; do printf 1234567890; done".into()];
-        let out = bounded_run(&argv, Path::new("."), Duration::from_secs(1), 32, &AtomicI32::new(0)).unwrap();
+        let argv = vec![
+            "sh".into(),
+            "-c".into(),
+            "while :; do printf 1234567890; done".into(),
+        ];
+        let out = bounded_run(
+            &argv,
+            Path::new("."),
+            Duration::from_secs(1),
+            32,
+            &AtomicI32::new(0),
+        )
+        .unwrap();
         assert_eq!(out.error, Some("output limit"));
         assert!(out.truncated);
         assert!(out.stdout.len() <= 32);
@@ -969,12 +1212,20 @@ mod tests {
         );
         let argv = vec!["sh".into(), "-c".into(), script];
         let result = bounded_run(
-            &argv, dir.root(), Duration::from_secs(2), 64, &AtomicI32::new(0)
-        ).unwrap();
+            &argv,
+            dir.root(),
+            Duration::from_secs(2),
+            64,
+            &AtomicI32::new(0),
+        )
+        .unwrap();
         assert_eq!(result.exit_code, Some(0));
         assert_eq!(result.stdout, b"PASS:1\n");
         thread::sleep(Duration::from_millis(550));
-        assert!(!marker.exists(), "background process escaped after successful leader exit");
+        assert!(
+            !marker.exists(),
+            "background process escaped after successful leader exit"
+        );
     }
 
     #[cfg(target_os = "linux")]
@@ -1010,7 +1261,14 @@ mod tests {
     fn deadline_kills_slow_child() {
         let argv = vec!["sh".into(), "-c".into(), "sleep 3".into()];
         let started = Instant::now();
-        let out = bounded_run(&argv, Path::new("."), Duration::from_millis(70), 64, &AtomicI32::new(0)).unwrap();
+        let out = bounded_run(
+            &argv,
+            Path::new("."),
+            Duration::from_millis(70),
+            64,
+            &AtomicI32::new(0),
+        )
+        .unwrap();
         assert_eq!(out.error, Some("timeout"));
         assert!(started.elapsed() < Duration::from_secs(2));
     }
@@ -1024,7 +1282,14 @@ mod tests {
                 thread::sleep(Duration::from_millis(40));
                 cancelled.store(15, Ordering::SeqCst);
             });
-            let out = bounded_run(&argv, Path::new("."), Duration::from_secs(2), 64, &cancelled).unwrap();
+            let out = bounded_run(
+                &argv,
+                Path::new("."),
+                Duration::from_secs(2),
+                64,
+                &cancelled,
+            )
+            .unwrap();
             assert_eq!(out.error, Some("cancelled"));
         });
     }
@@ -1034,7 +1299,7 @@ mod tests {
         let dir = Temp::new();
         dir.setup_cases();
         let cases = dir.cases();
-        let path = dir.root().join("02-fixture/example.ores");
+        let path = dir.root().join("02-fixture/example.atto");
         let command = format!(
             "sh -c 'printf tampered > {}; printf \"PASS:1\\n\"' {{source}}",
             path.display()
@@ -1052,7 +1317,9 @@ mod tests {
         let readme = dir.root().join("01-fixture/README.md");
         fs::write(&readme, "Do not overwrite").unwrap();
         assert!(protect_report_path(&readme, &cases).is_err());
-        assert!(protect_report_path(&dir.root().join("02-fixture/new-report.json"), &cases).is_err());
+        assert!(
+            protect_report_path(&dir.root().join("02-fixture/new-report.json"), &cases).is_err()
+        );
         assert_eq!(fs::read(&readme).unwrap(), b"Do not overwrite");
     }
 
@@ -1062,11 +1329,17 @@ mod tests {
         dir.setup_cases();
         let cases = dir.cases();
         let mut opts = options("sh -c 'printf \"PASS:1\\n\"; exit 7' {source}");
-        assert!(!execute(dir.root(), &cases, &opts, &AtomicI32::new(0)).unwrap().passed_all());
+        assert!(!execute(dir.root(), &cases, &opts, &AtomicI32::new(0))
+            .unwrap()
+            .passed_all());
         opts.command_template = "sh -c 'printf \"PASS:1\\n\"; echo diagnostic >&2' {source}".into();
-        assert!(!execute(dir.root(), &cases, &opts, &AtomicI32::new(0)).unwrap().passed_all());
+        assert!(!execute(dir.root(), &cases, &opts, &AtomicI32::new(0))
+            .unwrap()
+            .passed_all());
         opts.allow_stderr = true;
-        assert!(execute(dir.root(), &cases, &opts, &AtomicI32::new(0)).unwrap().passed_all());
+        assert!(execute(dir.root(), &cases, &opts, &AtomicI32::new(0))
+            .unwrap()
+            .passed_all());
     }
 
     #[test]

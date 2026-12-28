@@ -42,7 +42,7 @@ class RealCatalogTests(unittest.TestCase):
 
     def test_every_pattern_has_exact_oracle_and_source(self):
         for entry in _numbered_pattern_dirs():
-            source = entry / "example.ores"
+            source = entry / "example.atto"
             oracle = entry / "expected.stdout"
             self.assertTrue(source.is_file(), f"missing source: {source}")
             self.assertTrue(source.read_text(encoding="utf-8").strip(),

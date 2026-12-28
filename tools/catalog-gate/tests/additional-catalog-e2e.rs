@@ -27,7 +27,7 @@ fn library(root: &PathBuf, name: &str, probe: bool) {
     fs::write(dir.join("README.md"), "Status: ok\n\n## Details\n").unwrap();
     if probe {
         fs::write(
-            dir.join("example.ores"),
+            dir.join("example.atto"),
             "pub fnc main(): int { return 0; }\n",
         )
         .unwrap();
@@ -40,7 +40,7 @@ fn pattern(root: &PathBuf, number: usize, name: &str) {
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("README.md"), "Status: ok\n\n## Details\n").unwrap();
     fs::write(
-        dir.join("example.ores"),
+        dir.join("example.atto"),
         "pub fnc main(): int { return 0; }\n",
     )
     .unwrap();
@@ -147,7 +147,7 @@ fn missing_root_and_empty_source_fail() {
     let root = temp_root("empty");
     library(&root, "oreslang-alpha", true);
     pattern(&root, 1, "01-first");
-    fs::write(root.join("patterns/01-first/example.ores"), "   \n").unwrap();
+    fs::write(root.join("patterns/01-first/example.atto"), "   \n").unwrap();
     assert!(validate(
         &root,
         Expected {
