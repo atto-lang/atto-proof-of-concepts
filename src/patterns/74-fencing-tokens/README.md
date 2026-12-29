@@ -1,22 +1,22 @@
 # 74. Fencing Tokens
 
 - **Category:** distributed systems
-- **Status:** source prototype, unverified by Java/GraalVM or LLVM compiler/runtime.
+- **Status:** new native source prototype; Java/GraalVM and LLVM compilation/execution **not yet verified** for this revision.
 
 ## Intent
 
-Prevent a previous lease holder from mutating shared state after a successor receives a higher token.
+Reject effects from stale holders after a newer lease epoch is issued.
 
-## Primary correctness property
+## Implemented behavior
 
-Only the latest issued fencing token can authorize a write; stale and unissued tokens are rejected.
+Issues increasing tokens; rejects previous-holder writes, fabricated future values, duplicate application, and accepts newer epochs.
 
-## Exercise
+## Safety and production gaps
 
-The standalone [native Oreslang example](example.ores) checks observable success and failure cases using an exact [stdout oracle](expected.stdout). Run it through the [shared harness](../run_examples.py). The harness must use a real Oreslang compiler/runner and check exit code and output; structural checks are not runtime evidence.
+Local sequencer plus sink model; a durable linearizable token issuer and downstream fence enforcement are necessary in a distributed deployment.
 
-## Limitations and next validation
+## Evidence / acceptance
 
-A single issuer and protected resource are modeled in one in-memory object. In production, token allocation must be linearizable and tokens enforced by the actual downstream resource (not merely checked client-side).
+Run the source using the [pattern runner](../run_examples.py) with a real pinned AttoLang compiler and runtime, first on Java/GraalVM then on LLVM where supported. Require exact `PASS:74\n` and zero exit status; also test expected compiler rejections where ownership or concurrency applies. Passing this oracle alone does **not** establish full real-world safety.
 
-Before claiming production correctness: run against pinned Java and LLVM compiler commits, add adverse inputs, assert failures against mutation/duplicate/reordering histories, and use integration or concurrency checks appropriate to the pattern.
+[Native `example.atto`](example.atto) · [`expected.stdout`](expected.stdout) · [runner instructions](../EXECUTING.md)

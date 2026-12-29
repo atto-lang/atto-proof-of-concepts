@@ -1,22 +1,23 @@
 # 77. Cache Aside
 
-- **Category:** distributed systems
-- **Status:** source prototype, unverified by Java/GraalVM or LLVM compiler/runtime.
+- **Category:** enterprise/application
+- **Hardening:** Rejects keys beyond the safe signed 32-bit multiplication range before loading or mutating the cache; tests the rejection and upper valid boundary.
+- **Status:** new native source prototype; Java/GraalVM and LLVM compilation/execution **not yet verified** for this revision.
 
 ## Intent
 
-Read through to an origin on cache miss/expiration and explicitly invalidate on writes.
+Load data on a miss and explicitly invalidate cached entries after changes.
 
-## Primary correctness property
+## Implemented behavior
 
-A hit avoids refetch; expiration and invalidation must force a subsequent origin read.
+Checks hits avoid backing loads, misses load fresh values, unrelated invalidation is ignored, and matching invalidation forces reload.
 
-## Exercise
+## Safety and production gaps
 
-The standalone [native Oreslang example](example.ores) checks observable success and failure cases using an exact [stdout oracle](expected.stdout). Run it through the [shared harness](../run_examples.py). The harness must use a real Oreslang compiler/runner and check exit code and output; structural checks are not runtime evidence.
+Single-entry toy cache; no backing database, expiry policy, invalidation race, or multi-process coherence.
 
-## Limitations and next validation
+## Evidence / acceptance
 
-The origin value and clock are injected; this model has no distributed coherence, stampede suppression, clock overflow guarantees, eviction, or failure semantics.
+Run the source using the [pattern runner](../run_examples.py) with a real pinned AttoLang compiler and runtime, first on Java/GraalVM then on LLVM where supported. Require exact `PASS:77\n` and zero exit status; also test expected compiler rejections where ownership or concurrency applies. Passing this oracle alone does **not** establish full real-world safety.
 
-Before claiming production correctness: run against pinned Java and LLVM compiler commits, add adverse inputs, assert failures against mutation/duplicate/reordering histories, and use integration or concurrency checks appropriate to the pattern.
+[Native `example.atto`](example.atto) · [`expected.stdout`](expected.stdout) · [runner instructions](../EXECUTING.md)

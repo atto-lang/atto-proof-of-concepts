@@ -1,0 +1,1 @@
+/Users/maca5/codes/atto-lang/.wt-poc7/tools/pattern-runner/target/debug/oreslang-poc-pattern-runner: /Users/maca5/codes/atto-lang/.wt-poc7/tools/pattern-runner/src/lib.rs /Users/maca5/codes/atto-lang/.wt-poc7/tools/pattern-runner/src/main.rs /Users/maca5/codes/atto-lang/.wt-poc7/tools/pattern-runner/src/sha256.rs

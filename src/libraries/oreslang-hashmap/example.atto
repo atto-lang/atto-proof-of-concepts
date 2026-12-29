@@ -1,0 +1,52 @@
+// oreslang-hashmap: Open addressing with colliding integer keys.
+// UNVERIFIED: narrow deterministic behavioral probe/reference model only.
+// Not a complete library, a borrow/GC proof, or a concurrency verification.
+// Integer-only remainder for non-negative numerators (no removed % operator).
+// Doubling avoids floating-point conversion and scales to large integer IDs.
+fnc remainder_nonnegative(int numerator, int divisor): int {
+  if numerator < 0 then return -1; fi
+  if divisor <= 0 then return -1; fi
+  let int remaining = numerator;
+  while remaining >= divisor do
+    let int step = divisor;
+    while step <= remaining - step do
+      step = step + step;
+    done
+    remaining = remaining - step;
+  done
+  return remaining;
+}
+
+fnc probe(): int {
+  val Array<int> keys=new Array<int>();
+  for let i=0;i<8;i++ do keys.add(-1);
+  done
+  for let i=0;i<3;i++ do let int key=1+i*8;
+  let int index=remainder_nonnegative(key, 8);
+  let bool inserted = false;
+  for let probe = 0; probe < 8; probe++ do
+    if !inserted then
+      if keys.get(index) == -1 then
+        keys.set(index, key);
+        inserted = true;
+      else
+        index = remainder_nonnegative(index + 1, 8);
+      fi
+    fi
+  done
+  if !inserted then return 0; fi
+  done
+  if keys.get(1)!=1 then return 0; fi
+  if keys.get(2)!=9 then return 0; fi
+  if keys.get(3)!=17 then return 0; fi
+  return 1;
+}
+
+pub routine main(): void {
+  if probe() != 1 then
+    stdio.stdout.println("FAIL:oreslang-hashmap:1");
+    return;
+  fi
+  stdio.stdout.println("PASS:oreslang-hashmap");
+  return;
+}

@@ -1,6 +1,6 @@
-# Design pattern catalog (78)
+# Design pattern catalog (93)
 
-23 classical GoF, 27 enterprise/application/concurrency, 20 advanced systems patterns, and 8 distributed-systems patterns. Curated list, not a measured popularity ranking. Each directory holds a concrete implementation specification; planned does not mean implemented.
+23 classical GoF, 27 enterprise/application/concurrency, 20 advanced systems patterns, and 20 reliability/distributed systems/application/messaging/storage patterns. Curated list, not a measured popularity ranking. Each directory holds a concrete implementation specification; planned does not mean implemented.
 
 | # | Pattern | Family | Intent |
 |---|---|---|---|
@@ -74,17 +74,34 @@
 | 68 | [Transactional Outbox](./68-transactional-outbox/) | advanced | Write state and message record in one transaction |
 | 69 | [Half Sync Half Async](./69-half-sync-half-async/) | advanced | Bridge sync-facing APIs onto asynchronous machinery |
 | 70 | [Supervisor Tree](./70-supervisor-tree/) | advanced | Supervise dependent actors under restart policy |
-| 71 | [Idempotent Consumer](./71-idempotent-consumer/) | distributed systems | Process a logical message once while returning the original result on duplicate delivery. |
-| 72 | [Transactional Inbox](./72-transactional-inbox/) | distributed systems | Apply an incoming message only if the inbox record and domain update commit together. |
-| 73 | [Token Bucket](./73-token-bucket/) | distributed systems | Admit requests up to a burst capacity and replenish tokens at a fixed logical rate. |
-| 74 | [Fencing Tokens](./74-fencing-tokens/) | distributed systems | Prevent a previous lease holder from mutating shared state after a successor receives a higher token. |
-| 75 | [Rendezvous Hashing](./75-rendezvous-hashing/) | distributed systems | Choose a deterministic shard by highest per-key/node score, with minimal reassignment when a node joins. |
-| 76 | [Dead Letter Queue](./76-dead-letter-queue/) | distributed systems | Retry transient failures to a bounded budget and quarantine repeatedly failing messages. |
-| 77 | [Cache Aside](./77-cache-aside/) | distributed systems | Read through to an origin on cache miss/expiration and explicitly invalidate on writes. |
-| 78 | [Scatter Gather](./78-scatter-gather/) | distributed systems | Collect worker responses from a fan-out request up to a deadline, counting each worker at most once. |
 
-Patterns 01–70 have historical pinned Java/GraalVM source execution evidence (see COMPILER_TIP_AUDIT.md); this does not prove complete algorithm safety. New patterns 71–78 are source prototypes with deterministic oracles and **no compiler/runtime verification yet**. The distributed patterns model sequential state transitions; they do not prove durable storage, distributed atomicity, or concurrent actor safety.
+| 71 | [Idempotent Consumer](./71-idempotent-consumer/) | reliability | Apply a message effect once when deliveries may be repeated. |
+| 72 | [Token Bucket Rate Limiter](./72-token-bucket-rate-limiter/) | reliability | Bound bursts and refill admission credits over time. |
+| 73 | [Optimistic Concurrency Control](./73-optimistic-concurrency-control/) | reliability | Reject a write when the caller's observed version is stale. |
+| 74 | [Fencing Tokens](./74-fencing-tokens/) | distributed systems | Reject effects from stale holders after a newer lease epoch is issued. |
+| 75 | [Rendezvous Hashing](./75-rendezvous-hashing/) | distributed systems | Assign a key deterministically to the highest-scoring available node. |
+| 76 | [Singleflight Request Coalescing](./76-singleflight/) | reliability | Admit only one in-flight operation per key until its leader completes. |
+| 77 | [Cache Aside](./77-cache-aside/) | enterprise/application | Load data on a miss and explicitly invalidate cached entries after changes. |
+| 78 | [Dead Letter Queue](./78-dead-letter-queue/) | reliability | Quarantine repeatedly failing messages after retry budget exhaustion. |
+| 79 | [Feature Flags and Sticky Rollout](./79-feature-flags-rollout/) | enterprise/application | Choose a deterministic per-account cohort and enforce a global kill switch. |
+| 80 | [Vector Clocks](./80-vector-clocks/) | distributed systems | Track causal ordering and detect concurrent events without a total order. |
+
+| 81 | [Request–Reply Correlation](./81-request-reply-correlation/) | messaging | Match out-of-order replies to outstanding request IDs. |
+| 82 | [Lease Expiration and Renewal](./82-lease-expiration-renewal/) | distributed systems | Bound an ownership claim by monotonic tick expiry. |
+| 83 | [Weighted Quorum Voting](./83-weighted-quorum-voting/) | distributed systems | Require read/write and write/write quorum intersection. |
+| 84 | [Grow-Only Counter CRDT](./84-grow-only-counter-crdt/) | distributed systems | Join concurrent replica increments by componentwise maximum. |
+| 85 | [Last-Writer-Wins Register](./85-last-writer-wins-register/) | distributed systems | Resolve version conflicts by logical timestamp and replica ID. |
+| 86 | [Credit-Based Flow Control](./86-credit-based-flow-control/) | messaging | Restrict outstanding sends to available delivery credits. |
+| 87 | [Write-Ahead Log Replay](./87-write-ahead-log-replay/) | storage | Replay an ordered write log from an explicit checkpoint. |
+| 88 | [Retry Budget](./88-retry-budget/) | reliability | Bound retry amplification with explicit admission credits. |
+| 89 | [Hedged Requests](./89-hedged-requests/) | reliability | Choose earliest successful completion from primary and hedge. |
+| 90 | [Deadline Propagation](./90-deadline-propagation/) | reliability | Clamp child operation deadlines to an inherited parent limit. |
+| 91 | [Immediate Channel Backpressure](./91-immediate-channel-backpressure/) | actor channels | Immediate admission with recoverable ownership; guest execution not verified. |
+| 92 | [Transactional Inbox](./92-transactional-inbox/) | distributed systems | Commit a message effect and its inbox offset in one local transaction. |
+| 93 | [Scatter Gather](./93-scatter-gather/) | distributed systems | Collect worker responses from a fan-out request up to a deadline, counting each worker at most once. |
+
+Each of the 93 numbered folders has native `example.atto` and `expected.stdout`. The original 70 have historical Java/GraalVM guest evidence; new examples 71–90 have [20/20 pinned Java/GraalVM guest check-and-run passes](https://github.com/scintilla-run-test/gleam-runner-conformance/actions/runs/38932192949), with exact golden stdout. These are separate pinned cohorts, not one 90/90 same-revision test. Patterns 91–93 are draft source targets only; no guest execution is claimed. LLVM parity and distributed-systems concurrency safety remain unverified.
 
 ## Status of individual exercises
 
-[Conformance matrix](CONFORMANCE_MATRIX.md) distinguishes concrete native prototypes from sequential reference models. No full Java/LLVM compiler pass is claimed.
+[Conformance matrix](CONFORMANCE_MATRIX.md) distinguishes concrete native prototypes from sequential reference models. The first 70 have a pinned Java check-and-run pass. No full 90-pattern Java guest run or any full LLVM pass is claimed.

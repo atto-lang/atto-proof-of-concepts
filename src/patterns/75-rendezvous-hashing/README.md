@@ -1,22 +1,22 @@
 # 75. Rendezvous Hashing
 
 - **Category:** distributed systems
-- **Status:** source prototype, unverified by Java/GraalVM or LLVM compiler/runtime.
+- **Status:** new native source prototype; Java/GraalVM and LLVM compilation/execution **not yet verified** for this revision.
 
 ## Intent
 
-Choose a deterministic shard by highest per-key/node score, with minimal reassignment when a node joins.
+Assign a key deterministically to the highest-scoring available node.
 
-## Primary correctness property
+## Implemented behavior
 
-Adding a node may retain the previous winner or move a key only to the new node, never to a different existing node.
+Validates stable highest-score selection, unchanged assignment when an unrelated node disappears, and reassignment when the winning node disappears.
 
-## Exercise
+## Safety and production gaps
 
-The standalone [native Oreslang example](example.ores) checks observable success and failure cases using an exact [stdout oracle](expected.stdout). Run it through the [shared harness](../run_examples.py). The harness must use a real Oreslang compiler/runner and check exit code and output; structural checks are not runtime evidence.
+Toy small-integer scoring over three nodes, not a production-quality uniform 64-bit hash function; no live membership propagation.
 
-## Limitations and next validation
+## Evidence / acceptance
 
-Demonstration scores use tiny integer arithmetic and fixed numeric node IDs. Production systems need a stable high-quality 64/128-bit hash, canonical key encoding, weights, availability policy and migration/versioning.
+Run the source using the [pattern runner](../run_examples.py) with a real pinned AttoLang compiler and runtime, first on Java/GraalVM then on LLVM where supported. Require exact `PASS:75\n` and zero exit status; also test expected compiler rejections where ownership or concurrency applies. Passing this oracle alone does **not** establish full real-world safety.
 
-Before claiming production correctness: run against pinned Java and LLVM compiler commits, add adverse inputs, assert failures against mutation/duplicate/reordering histories, and use integration or concurrency checks appropriate to the pattern.
+[Native `example.atto`](example.atto) · [`expected.stdout`](expected.stdout) · [runner instructions](../EXECUTING.md)

@@ -1,0 +1,36 @@
+name: Theater planner host verification
+on:
+  pull_request:
+    paths:
+      - 'theater/affected-unit-planner/**'
+      - '.github/workflows/theater-planner-v1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  planner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Execute exact-head host checks
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD^{tree}
+          rustc --version
+          node --version
+          bin="$(mktemp -d)/planner-test"
+          rustc --edition=2021 -D warnings --test theater/affected-unit-planner/planner.rs -o "$bin"
+          "$bin" --test-threads=1
+          node theater/affected-unit-planner/closure-model.mjs
+          node --test theater/affected-unit-planner/git-changes.test.mjs
+          node theater/affected-unit-planner/workspace-manifest.test.mjs
+          node --test theater/affected-unit-planner/snapshot-plan.test.mjs
+          node theater/affected-unit-planner/import-graph-compare.test.mjs
+          node theater/affected-unit-planner/rust-project-projection.test.mjs
