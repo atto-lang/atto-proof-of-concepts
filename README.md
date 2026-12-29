@@ -2,6 +2,8 @@
 
 # atto-proof-of-concepts
 
+[Source catalog](src/README.md): 60 library briefs and **93 pattern source prototypes** with individual output oracles. [Runner and evidence policy](src/patterns/EXECUTING.md). [Pinned Java runtime audit](src/patterns/COMPILER_TIP_AUDIT.md) records **70/70 historical real guest executions** for patterns 01–70; patterns 71–93 remain unverified by a compiler. These executions test sample outputs rather than the named patterns' full safety properties.
+
 Experimental programs and proof-of-concept implementations for AttoLang.
 
 ## Naming migration and language authority

@@ -28,7 +28,7 @@ def check_run(args, result, fixtures=None):
 class RunnerContractTests(unittest.TestCase):
     def test_all_pattern_files_have_oracles(self):
         patterns = run_examples.discover()
-        self.assertGreaterEqual(len(patterns), 70)
+        self.assertGreaterEqual(len(patterns), 78)
         self.assertEqual([n for n, _, _, _ in patterns], list(range(1, len(patterns) + 1)))
 
     def test_symlinked_source_or_oracle_is_rejected(self):

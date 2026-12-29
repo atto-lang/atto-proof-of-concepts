@@ -123,3 +123,12 @@ The historical 70/70 Java guest run remains **limited to 01–70**. Java 25 [CI 
 ## Pattern 91 — immediate channel backpressure
 
 The existing [source](91-immediate-channel-backpressure/example.atto) and [expected output](91-immediate-channel-backpressure/expected.stdout) are a draft fixture pair. All compiler and guest execution profiles are **NOT VERIFIED**. Catalog admission does not change historical receipts for patterns 1–90.
+
+## Patterns 92–93 — transactional inbox, scatter gather
+
+| # | Native .atto source | Nature of exercise | Java status | LLVM status |
+|---|---|---|---|---|
+| 92 | [transactional-inbox](92-transactional-inbox/example.atto) | Sequential reference model | **Not run — new source prototype** | **Not run** |
+| 93 | [scatter-gather](93-scatter-gather/example.atto) | Sequential reference model | **Not run — new source prototype** | **Not run** |
+
+**Patterns 92–93 have not participated in any historical run; the existing evidence must not be extrapolated to them.**

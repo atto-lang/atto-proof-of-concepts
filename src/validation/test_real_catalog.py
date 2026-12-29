@@ -19,9 +19,9 @@ def _numbered_pattern_dirs():
 
 class RealCatalogTests(unittest.TestCase):
     def test_validate_catalog_accepts_committed_tree(self):
-        # Defaults are 60 libraries / 91 patterns / 32 probes; the gate must
+        # Defaults are 60 libraries / 93 patterns / 32 probes; the gate must
         # return the actual counts, not just raise.
-        self.assertEqual(validate_catalog(SRC), (60, 91))
+        self.assertEqual(validate_catalog(SRC), (60, 93))
 
     def test_independent_inventory_matches_the_gate(self):
         # Re-count without validate_catalog so a bug inside the gate cannot
@@ -32,13 +32,13 @@ class RealCatalogTests(unittest.TestCase):
         probes = [entry / "expected.stdout" for entry in libraries
                   if (entry / "expected.stdout").is_file()]
         self.assertEqual(len(libraries), 60)
-        self.assertEqual(len(patterns), 91)
+        self.assertEqual(len(patterns), 93)
         self.assertEqual(len(probes), 32)
 
     def test_pattern_numbering_is_contiguous_without_duplicates(self):
         numbers = [int(entry.name[:2]) for entry in _numbered_pattern_dirs()]
         self.assertEqual(len(numbers), len(set(numbers)), "duplicate pattern numbers")
-        self.assertEqual(numbers, list(range(1, 92)), "pattern numbering gaps")
+        self.assertEqual(numbers, list(range(1, 94)), "pattern numbering gaps")
 
     def test_every_pattern_has_exact_oracle_and_source(self):
         for entry in _numbered_pattern_dirs():
@@ -55,7 +55,7 @@ class RealCatalogTests(unittest.TestCase):
             [sys.executable, str(Path(__file__).parent / "check_catalog.py")],
             capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("60 libraries and 91 patterns", result.stdout)
+        self.assertIn("60 libraries and 93 patterns", result.stdout)
 
 
 if __name__ == "__main__":
