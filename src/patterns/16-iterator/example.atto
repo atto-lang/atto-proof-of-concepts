@@ -9,7 +9,7 @@ fnc sum_iterator(): int {
   values.add(8);
   let int total = 0;
   for let i = 0; i < 3; i++ do
-    total = total + values.get(i);
+    set total <- total + values.get(i);
   done
   return total;
 }

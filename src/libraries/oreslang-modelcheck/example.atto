@@ -3,7 +3,7 @@
 // Not a complete library, a borrow/GC proof, or a concurrency verification.
 fnc probe(): int {
   for let schedule=0;schedule<2;schedule++ do let int result=0;
-  if schedule==0 then result=result+3;result=result+7;else result=result+7;result=result+3;fi
+  if schedule==0 then set result <- result+3;set result <- result+7;else set result <- result+7;set result <- result+3;fi
   if result!=10 then return 0;fi
   done
   return 1;

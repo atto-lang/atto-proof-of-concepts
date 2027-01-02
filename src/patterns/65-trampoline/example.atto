@@ -6,8 +6,8 @@ fnc factorial_trampoline(int initial): int {
   let int n = initial;
   let int acc = 1;
   for let step = 0; step < initial - 1; step++ do
-    acc = acc * n;
-    n = n - 1;
+    set acc <- acc * n;
+    set n <- n - 1;
   done
   return acc;
 }

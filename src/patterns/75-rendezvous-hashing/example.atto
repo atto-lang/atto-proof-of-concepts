@@ -9,9 +9,9 @@ fnc remainder_nonnegative(int numerator, int divisor): int {
   while remaining >= divisor do
     let int step = divisor;
     while step <= remaining - step do
-      step = step + step;
+      set step <- step + step;
     done
-    remaining = remaining - step;
+    set remaining <- remaining - step;
   done
   return remaining;
 }
@@ -36,8 +36,8 @@ fnc choose_node(int key, int nodes): int {
   for let node = 1; node <= nodes; node++ do
     val int candidate = score(key, node);
     if candidate > best then
-      winner = node;
-      best = candidate;
+      set winner <- node;
+      set best <- candidate;
     fi
   done
   return winner;

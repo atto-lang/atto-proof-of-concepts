@@ -6,8 +6,8 @@ fnc commit_outbox(bool commit, int balance, int delta): int {
   let int outbox_count = 0;
   let int next_balance = balance;
   if commit then
-    next_balance = balance + delta;
-    outbox_count = outbox_count + 1;
+    set next_balance <- balance + delta;
+    set outbox_count <- outbox_count + 1;
   fi
   return next_balance * 10 + outbox_count;
 }

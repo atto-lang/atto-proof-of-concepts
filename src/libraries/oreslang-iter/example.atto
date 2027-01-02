@@ -10,16 +10,16 @@ fnc remainder_nonnegative(int numerator, int divisor): int {
   while remaining >= divisor do
     let int step = divisor;
     while step <= remaining - step do
-      step = step + step;
+      set step <- step + step;
     done
-    remaining = remaining - step;
+    set remaining <- remaining - step;
   done
   return remaining;
 }
 
 fnc probe(): int {
   let int sum=0;
-  for let i=0;i<8;i++ do if remainder_nonnegative(i, 2)==0 then sum=sum+i*i;fi
+  for let i=0;i<8;i++ do if remainder_nonnegative(i, 2)==0 then set sum <- sum+i*i;fi
   done
   if sum!=56 then return 0; fi
   return 1;
