@@ -17,7 +17,7 @@ define class IntZipper as
   pub rebuild(): int {
     let int result = self.focus;
     for let i = self.depth; i > 0; i-- do
-      result = self.parents.get(i - 1) * 10 + result;
+      set result <- self.parents.get(i - 1) * 10 + result;
     done
     return result;
   }

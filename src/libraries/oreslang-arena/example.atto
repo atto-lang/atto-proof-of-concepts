@@ -7,7 +7,7 @@ fnc probe(): int {
   let bool occupied=true;
   if !occupied then return 0; fi
   if generation != old_handle then return 0; fi
-  occupied=false; generation=generation+1; occupied=true;
+  set occupied <- false; set generation <- generation+1; set occupied <- true;
   if old_handle==generation then return 0; fi
   let int new_handle=generation;
   if !occupied then return 0; fi

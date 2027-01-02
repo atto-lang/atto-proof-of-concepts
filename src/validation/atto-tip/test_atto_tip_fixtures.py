@@ -9,7 +9,7 @@ EXPECTED = {
     "positive/canonical-add.atto": "015f8b0f79aafa796a148d2adeff1574e8d6c491",
     "positive/type-first-readonly.atto": "75ff4afc98fc65a774611eb7686e893f3d28a6da",
     "positive/pure-call.atto": "e5ab32f7d8f684d655a83a3df989f16c52090c05",
-    "negative/type-first-reassignment.atto": "b118f53e68565dcb9e6acd58deb8ee47dca67606",
+    "negative/type-first-reassignment.atto": "b3fd88c54a84b7b24383f08e44acbb26b54af312",
     "negative/removed-modulo.atto": "45d5794870e93074d9b11b90833a849e96aaa4c1",
 }
 

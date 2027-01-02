@@ -19,7 +19,7 @@ fnc serial_mailbox_model(): int {
   mailbox.add(3);
   mailbox.add(-1);
   for let i = 0; i < 3; i++ do
-    count = count + mailbox.get(i);
+    set count <- count + mailbox.get(i);
   done
   return count;
 }

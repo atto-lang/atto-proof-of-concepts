@@ -13,7 +13,7 @@ define class ReplayLog as
     if applied > self.used then return -999; fi
     let int value = checkpoint;
     for let i = applied; i < self.used; i++ do
-      value = value + self.changes.get(i);
+      set value <- value + self.changes.get(i);
     done
     return value;
   }

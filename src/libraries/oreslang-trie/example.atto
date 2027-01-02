@@ -11,9 +11,9 @@ fnc remainder_nonnegative(int numerator, int divisor): int {
   while remaining >= divisor do
     let int step = divisor;
     while step <= remaining - step do
-      step = step + step;
+      set step <- step + step;
     done
-    remaining = remaining - step;
+    set remaining <- remaining - step;
   done
   return remaining;
 }
@@ -22,8 +22,8 @@ fnc quotient(int numerator, int denominator): int {
   let int remaining = numerator;
   let int result = 0;
   while remaining >= denominator do
-    remaining = remaining - denominator;
-    result = result + 1;
+    set remaining <- remaining - denominator;
+    set result <- result + 1;
   done
   return result;
 }
@@ -33,7 +33,7 @@ fnc probe(): int {
   let int key=427;
   let int divisor=100;
   for let i=0;i<3;i++ do if digits.get(i)!=remainder_nonnegative(quotient(key, divisor), 10) then return 0;fi
-  divisor=quotient(divisor, 10);
+  set divisor <- quotient(divisor, 10);
   done
   return 1;
 }

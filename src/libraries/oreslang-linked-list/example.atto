@@ -6,7 +6,7 @@ fnc probe(): int {
   val Array<int> values = new Array<int>(); values.add(7); values.add(11); values.add(13);
   let int cursor=0;
   let int sum=0;
-  for let i=0; i<3; i++ do sum=sum+values.get(cursor); cursor=next.get(cursor);
+  for let i=0; i<3; i++ do set sum <- sum+values.get(cursor); set cursor <- next.get(cursor);
   done
   if cursor!=-1 then return 0; fi
   if sum!=31 then return 0; fi

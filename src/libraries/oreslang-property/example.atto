@@ -3,7 +3,7 @@
 // Not a complete library, a borrow/GC proof, or a concurrency verification.
 fnc probe(): int {
   for let n=0;n<32;n++ do let int sum=0;
-  for let i=0;i<n;i++ do sum=sum+i;
+  for let i=0;i<n;i++ do set sum <- sum+i;
   done
   if sum*2!=n*(n-1) then return 0;fi
   done

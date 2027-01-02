@@ -8,7 +8,7 @@ fnc probe(): int {
   let int node=0;
   let int target=5;
   for let i=0;i<4;i++ do if key.get(node)==target then return 1;fi
-  if target<key.get(node) then node=left.get(node);else node=right.get(node);fi
+  if target<key.get(node) then set node <- left.get(node);else set node <- right.get(node);fi
   if node==-1 then return 0;fi
   done
   return 0;

@@ -10,7 +10,7 @@ fnc probe(): int {
   val Array<int> queue=new Array<int>();queue.add(0);seen.set(0,1);
   let int head=0;
   for let turn=0;turn<4;turn++ do if head < queue.size then
-  let int vertex=queue.get(head);head=head+1;
+  let int vertex=queue.get(head);set head <- head+1;
   for let edge=0;edge<4;edge++ do let int dest=edge_to.get(edge);
   if edge_from.get(edge) == vertex then
     if seen.get(dest) == 0 then

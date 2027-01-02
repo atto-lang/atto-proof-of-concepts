@@ -5,8 +5,8 @@
 fnc restore_after_change(): int {
   let int account = 20;
   val int snapshot = account;
-  account = account + 15;
-  account = snapshot;
+  set account <- account + 15;
+  set account <- snapshot;
   return account;
 }
 

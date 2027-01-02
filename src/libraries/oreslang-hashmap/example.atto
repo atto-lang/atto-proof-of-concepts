@@ -10,9 +10,9 @@ fnc remainder_nonnegative(int numerator, int divisor): int {
   while remaining >= divisor do
     let int step = divisor;
     while step <= remaining - step do
-      step = step + step;
+      set step <- step + step;
     done
-    remaining = remaining - step;
+    set remaining <- remaining - step;
   done
   return remaining;
 }
@@ -28,9 +28,9 @@ fnc probe(): int {
     if !inserted then
       if keys.get(index) == -1 then
         keys.set(index, key);
-        inserted = true;
+        set inserted <- true;
       else
-        index = remainder_nonnegative(index + 1, 8);
+        set index <- remainder_nonnegative(index + 1, 8);
       fi
     fi
   done
